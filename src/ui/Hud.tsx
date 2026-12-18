@@ -32,7 +32,9 @@ export function Hud() {
   // The strip flashes red once when a danger alert appears that was not there before.
   const seenThreats = useRef(new Set<string>());
   const flash = useRef(0);
-  const threats = hud.alerts.filter((a) => a.tone === "threat").map((a) => a.text);
+  // Alerts are told apart by id, not text: a number that changes (HULL BREACH 62%, then
+  // 61%) is the same alert, so it does not flash in again (playtest, 2026-10).
+  const threats = hud.alerts.filter((a) => a.tone === "threat").map((a) => a.id ?? a.text);
   if (threats.some((t) => !seenThreats.current.has(t))) flash.current++;
   seenThreats.current = new Set(threats);
   return (
@@ -40,7 +42,7 @@ export function Hud() {
       <Panel className="alert-strip">
         {flash.current > 0 && <div key={flash.current} className="strip-flash" />}
         {hud.alerts.slice(0, MAX_ALERTS).map((a) => (
-          <span key={a.text} className={`mono alert ${a.tone} ${a.blink ? "blink" : ""} ${a.countdown !== undefined && a.countdown < 10 ? "urgent" : ""}`}>
+          <span key={a.id ?? a.text} className={`mono alert ${a.tone} ${a.blink ? "blink" : ""} ${a.countdown !== undefined && a.countdown < 10 ? "urgent" : ""}`}>
             {a.text}
             {a.countdown !== undefined ? ` T-${formatCountdown(a.countdown)}` : ""}
           </span>

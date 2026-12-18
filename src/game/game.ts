@@ -99,6 +99,10 @@ export interface ReplayState {
 
 export interface Alert {
   text: string;
+  /** Which alert this is, when its text carries a changing number (DRIVE DAMAGED 30%):
+   *  the strip tells alerts apart by this, so a new number is not a new alert. Defaults
+   *  to the text. */
+  id?: string;
   /** threat: danger (red); warn: warning (amber); good: the fight is won. */
   tone: "threat" | "warn" | "good";
   /** Blinks while new. */
@@ -458,7 +462,7 @@ export function createGame(scenario: Scenario): Game {
     if ((impactIn !== null || slugImpactIn !== null) && ship && ship.order?.type !== "evasive") list.push({ text: "EVASIVE MANEUVERS: V", tone: "warn" });
     if (ship) {
       const recentHit = realClock - lastHullHit < timeTuning.damageAlertS;
-      if (recentHit || ship.health.hull < timeTuning.hullAlert) list.push({ text: `HULL BREACH ${Math.round(ship.health.hull * 100)}%`, tone: "threat", blink: recentHit });
+      if (recentHit || ship.health.hull < timeTuning.hullAlert) list.push({ id: "hull", text: `HULL BREACH ${Math.round(ship.health.hull * 100)}%`, tone: "threat", blink: recentHit });
       if (realClock - lastCasualties < timeTuning.damageAlertS) list.push({ text: "CREW CASUALTIES", tone: "threat", blink: true });
     }
     if (game.alerts.launchDetected) list.push({ text: "LAUNCH DETECTED", tone: "threat", blink: true });
@@ -469,13 +473,13 @@ export function createGame(scenario: Scenario): Game {
         if ((ship.health[`pdc${i + 1}`] ?? 1) <= 0) list.push({ text: `PDC ${i + 1} OFFLINE`, tone: "threat" });
       });
       if (ship.health.drive <= 0) list.push({ text: "DRIVE OFFLINE", tone: "threat" });
-      else if (ship.health.drive < 1) list.push({ text: `DRIVE DAMAGED ${Math.round(ship.health.drive * 100)}%`, tone: "warn" });
+      else if (ship.health.drive < 1) list.push({ id: "drive", text: `DRIVE DAMAGED ${Math.round(ship.health.drive * 100)}%`, tone: "warn" });
       if ((ship.health.railgun ?? 1) <= 0) list.push({ text: "RAILGUN OFFLINE", tone: "threat" });
       if ((ship.health.tubes ?? 1) <= 0) list.push({ text: "TUBES OFFLINE", tone: "threat" });
       if (ship.heat >= 1) list.push({ text: "HEAT CRITICAL", tone: "threat", blink: true });
-      else if (ship.heat > sensorTuning.heatWarn) list.push({ text: `HEAT ${Math.round(ship.heat * 100)}%`, tone: "warn" });
+      else if (ship.heat > sensorTuning.heatWarn) list.push({ id: "heat", text: `HEAT ${Math.round(ship.heat * 100)}%`, tone: "warn" });
       if (ship.strain >= 1) list.push({ text: "G-STRAIN MAX", tone: "threat" });
-      else if (ship.strain > crewTuning.strainWarn) list.push({ text: `G-STRAIN ${Math.round(ship.strain * 100)}%`, tone: "warn" });
+      else if (ship.strain > crewTuning.strainWarn) list.push({ id: "strain", text: `G-STRAIN ${Math.round(ship.strain * 100)}%`, tone: "warn" });
     }
     if (game.outcome) list.unshift({ text: game.outcome.detail, tone: game.outcome.result === "win" ? "good" : "threat" });
     game.alertList = list;
