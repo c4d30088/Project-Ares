@@ -19,7 +19,9 @@ Next session: (the one thing to fix or try first)
 
 ## 2026-12-17, milestone M6 checkpoint: first outside testers
 Played: 5 testers (gamer tags James Holden, UpshotKnothole, Clfrca, JakeyJake3, johna), 17 notes sent between 2026-10-08 and 2026-10-26. Builds b5c8161 and 650377a (James Holden), c153aba (everyone else). Maps played: Open duel (most), Moon shadow, Rock garden, Knife fight, all against the Duelist. Fight results noted: 5 victories, 2 defeats.
-Next session: fix the P0 bugs below (the freeze first), one commit each, then redeploy so the testers' next games run on the fixed build.
+Next session: merge and deploy the P0 fixes (below), tell the testers, then start on P1 (the "broke off" banner and target picking first).
+
+P0 fixed (2026-12-17, one commit each): the freeze (a route predicted into a body now ends there with a red COLLISION T-mm:ss mark; a failed route preview can no longer stop the game); counter-torpedoes (owner chose option b: a torpedo aimed at an enemy torpedo detonates within 300 m of one and kills it 60% of the time, debug sliders for both; the AI does not use them yet); alerts with a changing number no longer flash in again; EVASIVE MANEUVERS shows the player's own key.
 
 Felt good
 - Knife fight is "lots of fun" (Clfrca). Close-range fights are where people lean in.
