@@ -60,3 +60,27 @@ describe("ghost-run prediction", () => {
     expect(pts.some((pt) => !pt.burning && pt.t > p.result.flip!.t && pt.t < p.result.flip!.t + 12)).toBe(true);
   });
 });
+
+describe("ghost-run prediction into a body (playtest freeze, 2026-10)", () => {
+  it("ends the route at the collision instead of failing", () => {
+    // Flying straight at a moon with Evasive maneuvers (which does not route around bodies).
+    const ship = makeShip({ id: "ff", position: v3(-400_000, 0, 0), velocity: v3(4000, 0, 0) });
+    const world = makeWorld([ship]);
+    world.bodies.push({ id: "m", name: "M", kind: "moon", position: v3(0, 0, 0), radius: 100_000 });
+    submit(world, "blue", { type: "evasive", ship: "ff", g: "cruise" });
+    step(world);
+
+    const p = new Predictor(world, "ff", 3600);
+    let calls = 0;
+    // Before the fix, the call after the ghost ship was destroyed threw.
+    expect(() => {
+      while (!p.run(50) && calls++ < 10_000);
+    }).not.toThrow();
+    expect(p.result.done).toBe(true);
+    expect(p.result.collision).not.toBeNull();
+    expect(p.result.collision!.cause).toMatch(/collision/);
+    expect(p.result.collision!.t).toBeLessThan(200);
+    // Further calls are harmless.
+    expect(p.run(400)).toBe(true);
+  });
+});

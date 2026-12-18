@@ -286,7 +286,16 @@ export function createGame(scenario: Scenario): Game {
     for (const [id, run] of runs) {
       // A brand-new order gets a bigger budget so its route appears quickly.
       const budget = run.fresh ? pathTuning.freshBudgetMs : pathTuning.budgetMs;
-      while (!run.predictor.result.done && performance.now() - start < budget) run.predictor.run(400);
+      // A route preview that fails must never stop the game (playtest, 2026-10: it froze
+      // the frame loop). Drop it; the next order or refresh starts a fresh one.
+      try {
+        while (!run.predictor.result.done && performance.now() - start < budget) run.predictor.run(400);
+      } catch (err) {
+        console.error("route prediction failed", err);
+        run.predictor.result.done = true;
+        game.predictions.delete(id);
+        continue;
+      }
       const r = run.predictor.result;
       if (r.done) run.fresh = false;
       // Already there (station-keep holding): nothing to draw.
@@ -321,7 +330,14 @@ export function createGame(scenario: Scenario): Game {
     }
     const start = performance.now();
     for (const [id, run] of torpedoRuns) {
-      while (!run.predictor.result.done && performance.now() - start < pathTuning.torpedoBudgetMs) run.predictor.run(400);
+      try {
+        while (!run.predictor.result.done && performance.now() - start < pathTuning.torpedoBudgetMs) run.predictor.run(400);
+      } catch (err) {
+        console.error("torpedo path prediction failed", err);
+        run.predictor.result.done = true;
+        game.torpedoPaths.delete(id);
+        continue;
+      }
       if (run.predictor.result.done) game.torpedoPaths.set(id, run.predictor.result);
     }
   }
