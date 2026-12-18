@@ -19,6 +19,7 @@ import { crewTuning } from "../data/crew";
 import { TorpedoPredictor, type TorpedoPath } from "../sim/weapons/torpedoPredict";
 import { appendDraft, draftsFromEvents, type LogContext, type LogDraft, type LogEntry } from "./alertLog";
 import type { GameSignal } from "./soundCues";
+import { hotkey } from "./settings";
 import { commandsAt, SNAPSHOT_TICKS, snapshotBefore, theirPictureInOurColors, timelineMarks, type Recording, type ReplayView } from "./replay";
 
 /** Never run more than this many ticks in one frame, whatever the compression. */
@@ -459,7 +460,7 @@ export function createGame(scenario: Scenario): Game {
     if (impactIn !== null) list.push({ text: "IMPACT", tone: "threat", countdown: impactIn });
     if (slugImpactIn !== null) list.push({ text: "SLUG", tone: "threat", countdown: slugImpactIn });
     // Something inbound: suggest the corkscrew (never automatic).
-    if ((impactIn !== null || slugImpactIn !== null) && ship && ship.order?.type !== "evasive") list.push({ text: "EVASIVE MANEUVERS: V", tone: "warn" });
+    if ((impactIn !== null || slugImpactIn !== null) && ship && ship.order?.type !== "evasive") list.push({ id: "evasive", text: `EVASIVE MANEUVERS: ${hotkey("evasive")}`, tone: "warn" });
     if (ship) {
       const recentHit = realClock - lastHullHit < timeTuning.damageAlertS;
       if (recentHit || ship.health.hull < timeTuning.hullAlert) list.push({ id: "hull", text: `HULL BREACH ${Math.round(ship.health.hull * 100)}%`, tone: "threat", blink: recentHit });
