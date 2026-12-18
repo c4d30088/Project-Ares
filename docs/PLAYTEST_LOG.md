@@ -17,6 +17,49 @@ Next session: (the one thing to fix or try first)
 
 ---
 
+## 2026-12-17, milestone M6 checkpoint: first outside testers
+Played: 5 testers (gamer tags James Holden, UpshotKnothole, Clfrca, JakeyJake3, johna), 17 notes sent between 2026-10-08 and 2026-10-26. Builds b5c8161 and 650377a (James Holden), c153aba (everyone else). Maps played: Open duel (most), Moon shadow, Rock garden, Knife fight, all against the Duelist. Fight results noted: 5 victories, 2 defeats.
+Next session: fix the P0 bugs below (the freeze first), one commit each, then redeploy so the testers' next games run on the fixed build.
+
+Felt good
+- Knife fight is "lots of fun" (Clfrca). Close-range fights are where people lean in.
+- "Super cool... pretty intuitive for a combat simulator"; the UI is a lot at first. Liked that it runs in a browser (JakeyJake3).
+- UpshotKnothole felt most of their trouble was learning the flow, not the game being wrong.
+
+P0: bugs (cause found in the code; fix first)
+1. **Game freezes** (James Holden, Moon shadow, switching Max G to Cruise). The route shown for your ship comes from a quick "ghost" run of the future. When that predicted future ends with the ship hitting the moon or a rock, the prediction code crashes (`src/sim/predict.ts`, `run()` looks for a ship that is no longer there), and because it runs inside the frame loop (`src/main.ts`), the whole game stops drawing. Reproduced headless: Evasive maneuvers on Moon shadow, then Cruise. Fix: a prediction that ends in a collision stops there (and could mark the route COLLISION, a free warning); a failed prediction never stops the game.
+2. **Torpedoes launched at an enemy torpedo all vanish** (Clfrca, twice; "do enemy torpedoes have PDCs?"). A torpedo can be aimed at an enemy torpedo, but its fuse only fires on ships (`fuseTorpedoes`, `src/sim/weapons/torpedo.ts`). The salvo flies straight at the torpedo, passes it, and gives up all at once ("spent"); the enemy torpedo flies on. Reproduced headless. Likely got there by clicking the enemy torpedo when it sat near the enemy ship (James Holden: "hard to select a target when ships and torpedoes are close"). Owner decision: (a) torpedoes cannot be aimed at torpedoes (a clear rejection message, and while picking a torpedo or railgun target a click near a ship picks the ship), or (b) make it a feature: torpedoes that detonate on enemy torpedoes (counter-torpedo fire, which johna asked for). Recommend (a) now, (b) as a design idea.
+3. **Alerts flash in again and again** (James Holden: "DRIVE DAMAGED 30%" glitching; probably also UpshotKnothole's alert "flashing in and out"). The alert strip (`src/ui/Hud.tsx`) tells alerts apart by their text, so when damage control moves the number (30%, 31%...) the alert counts as new and replays its flash-in. Same for HULL BREACH, HEAT and G-STRAIN percentages. Fix: tell alerts apart by kind, not text.
+4. **Remapped key not shown in alerts** (James Holden). "EVASIVE MANEUVERS: V" is written in by hand (`src/game/game.ts`); it should read the key map like the deck does.
+
+P1: new players cannot tell what happened
+5. **"Enemy broke off" is unclear, and the enemy running away feels odd** (Clfrca, twice: "does that mean they forfeit?", "Enemy ran away from me. Is that normal?"). The Duelist retreats when hurt and wins you the fight once 10,000 km clear. Make the banner say it plainly (e.g. ENEMY RETREATED: they fled beyond 10,000 km, the field is yours) and check why a Duelist that was not hit (Clfrca's torpedoes all vanished) still broke off.
+6. **Picking a target when ships and torpedoes overlap** (James Holden). Goes with P0 #2: prefer ships while aiming weapons; repeated clicks on the same spot step through what is under the cursor.
+7. **Which way the ship points and where it burns** (UpshotKnothole). The line in front reads as where the ship is going, not as exhaust, "almost backwards". Show a drive plume behind the ship symbol when it burns, sized by thrust.
+8. **Burn to a closer point hooks around** (UpshotKnothole). That is momentum: the ship has to kill its speed first. The route could show the braking part differently or say why ("KILLING VELOCITY").
+9. **Enemy torpedoes flicker and their direction wanders** (UpshotKnothole, Open duel at 12:37). Not found yet. Likely the track being lost and found at the edge of detection, or the heading drawn from a noisy estimate. Look at it in a replay.
+10. **Railgun hard to use, and early cold torpedoes did nothing** (UpshotKnothole). Torpedoes launched while flying fast the wrong way were too slow and expired (Clfrca). Physics is right, but nothing warns you. Ideas: a "can't reach" warning on launch, and a short controls card now that the checkpoint has been run without one.
+
+P2: polish and tuning
+- Time panel can be smaller and shorter (James Holden).
+- Slower time than 1x (johna). DESIGN.md has 1x as the slowest step; adding 0.5x or 0.25x is an owner decision.
+- PDC range and hit chance feel off (johna). Review the numbers.
+- Rock garden has only a few rocks in the middle and the fight happens away from them; fill the map, maybe as a belt (Clfrca).
+
+Ideas (parked; owner decides)
+- Counter-torpedo fire, torpedoes that hunt torpedoes (johna). See P0 #2.
+- A flyby map: both ships start very fast in opposite directions and are in range for a moment, so everything is planned for that pass (Clfrca). Cheap to try as a skirmish map.
+- A way to hear about updates: a changelog or "what's new" on the setup screen, or a place to follow (Clfrca).
+- A packaged game with achievements and PvP (JakeyJake3). Phase 5 territory.
+
+Against the checkpoint questions
+- Where they hesitate: targeting (what a click picks), the railgun, why a burn takes the path it does.
+- What they never use: no note mentions Sensors, Evade, PDC modes, Settings or the replay (one Rock garden note was sent from a replay).
+- When they lean in: Knife fight; watching torpedoes close ("curious to see how things resolve").
+- Can they tell why they won or lost: not yet. Both wins by "broke off" puzzled the player, and vanishing torpedoes looked like hidden enemy defenses.
+
+---
+
 ## 2026-10-08, milestone M6: playtest kit live, ready for testers
 Next session: run the M6 checkpoint. Send https://test.project-ares.net/ to 3 to 5 people who have not seen the game and watch them play without explaining (the briefing tells them as much). Read their notes at https://test.project-ares.net/feedback (password: the owner's `FEEDBACK_ADMIN_KEY`); "Download CSV" for a spreadsheet. Paste the notes (or the CSV) and the owner's own observations into a Claude Code session: it writes the M6 checkpoint entry and fixes what testers stumbled on first.
 
