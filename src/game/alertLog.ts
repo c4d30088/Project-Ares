@@ -98,6 +98,16 @@ export function draftsFromEvents(events: SimEvent[], ctx: LogContext): LogDraft[
         else if (s === "enemy") out.push({ tone: "warn", key: `pdc:${e.ship}:${e.target}`, tpl: `${ctx.nameOf(e.ship)} PDCS SHOT DOWN {n} OF OUR ${what}` });
         break;
       }
+      case "torpedoIntercept": {
+        const s = side(e.faction, ctx);
+        if (s === "own") {
+          if (e.killed) out.push({ tone: "good", key: `ctorp:${e.ship}:kill`, tpl: `${ctx.nameOf(e.ship)} COUNTER-TORPEDOES DESTROYED {n} {TORPEDO|TORPEDOES}` });
+          else out.push({ tone: "warn", key: `ctorp:${e.ship}:miss`, tpl: `${ctx.nameOf(e.ship)} COUNTER-TORPEDOES MISSED {n} {TIME|TIMES}` });
+        } else if (s === "enemy" && e.killed) {
+          out.push({ tone: "warn", key: `ctorp:${e.ship}:kill`, tpl: `${ctx.nameOf(e.ship)} COUNTER-TORPEDOES DESTROYED {n} OF OUR {TORPEDO|TORPEDOES}` });
+        }
+        break;
+      }
       case "damage": {
         const victim = side(e.faction, ctx);
         const tone: LogTone = victim === "own" ? "threat" : victim === "enemy" ? "good" : "info";

@@ -102,6 +102,9 @@ export type SimEvent =
   /** A torpedo removed without hitting anything: spent after a miss, or a mine timing out. */
   | { type: "torpedoExpired"; torpedo: string; reason: "spent" | "timeout" }
   /** A PDC destroyed an incoming torpedo or slug (`torpedo` holds its id either way). */
+  /** A counter-torpedo detonated on an enemy torpedo; killed says whether that one was
+   *  destroyed. ship: the counter-torpedo's launcher. */
+  | { type: "torpedoIntercept"; ship: string; faction: string; torpedo: string; victim: string; killed: boolean; position: Vec3 }
   | { type: "pdcKill"; ship: string; faction: string; mount: number; torpedo: string; target: "torpedo" | "slug"; position: Vec3 }
   | { type: "pdcAmmoOut"; ship: string; mount: number }
   | { type: "railgunFired"; ship: string; faction: string; slug: string }

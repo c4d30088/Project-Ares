@@ -19,6 +19,7 @@ import { crewTuning } from "../data/crew";
 import { TorpedoPredictor, type TorpedoPath } from "../sim/weapons/torpedoPredict";
 import { appendDraft, draftsFromEvents, type LogContext, type LogDraft, type LogEntry } from "./alertLog";
 import type { GameSignal } from "./soundCues";
+import { hotkey } from "./settings";
 import { commandsAt, SNAPSHOT_TICKS, snapshotBefore, theirPictureInOurColors, timelineMarks, type Recording, type ReplayView } from "./replay";
 
 /** Never run more than this many ticks in one frame, whatever the compression. */
@@ -99,6 +100,10 @@ export interface ReplayState {
 
 export interface Alert {
   text: string;
+  /** Which alert this is, when its text carries a changing number (DRIVE DAMAGED 30%):
+   *  the strip tells alerts apart by this, so a new number is not a new alert. Defaults
+   *  to the text. */
+  id?: string;
   /** threat: danger (red); warn: warning (amber); good: the fight is won. */
   tone: "threat" | "warn" | "good";
   /** Blinks while new. */
@@ -286,7 +291,16 @@ export function createGame(scenario: Scenario): Game {
     for (const [id, run] of runs) {
       // A brand-new order gets a bigger budget so its route appears quickly.
       const budget = run.fresh ? pathTuning.freshBudgetMs : pathTuning.budgetMs;
-      while (!run.predictor.result.done && performance.now() - start < budget) run.predictor.run(400);
+      // A route preview that fails must never stop the game (playtest, 2026-10: it froze
+      // the frame loop). Drop it; the next order or refresh starts a fresh one.
+      try {
+        while (!run.predictor.result.done && performance.now() - start < budget) run.predictor.run(400);
+      } catch (err) {
+        console.error("route prediction failed", err);
+        run.predictor.result.done = true;
+        game.predictions.delete(id);
+        continue;
+      }
       const r = run.predictor.result;
       if (r.done) run.fresh = false;
       // Already there (station-keep holding): nothing to draw.
@@ -321,7 +335,14 @@ export function createGame(scenario: Scenario): Game {
     }
     const start = performance.now();
     for (const [id, run] of torpedoRuns) {
-      while (!run.predictor.result.done && performance.now() - start < pathTuning.torpedoBudgetMs) run.predictor.run(400);
+      try {
+        while (!run.predictor.result.done && performance.now() - start < pathTuning.torpedoBudgetMs) run.predictor.run(400);
+      } catch (err) {
+        console.error("torpedo path prediction failed", err);
+        run.predictor.result.done = true;
+        game.torpedoPaths.delete(id);
+        continue;
+      }
       if (run.predictor.result.done) game.torpedoPaths.set(id, run.predictor.result);
     }
   }
@@ -439,10 +460,10 @@ export function createGame(scenario: Scenario): Game {
     if (impactIn !== null) list.push({ text: "IMPACT", tone: "threat", countdown: impactIn });
     if (slugImpactIn !== null) list.push({ text: "SLUG", tone: "threat", countdown: slugImpactIn });
     // Something inbound: suggest the corkscrew (never automatic).
-    if ((impactIn !== null || slugImpactIn !== null) && ship && ship.order?.type !== "evasive") list.push({ text: "EVASIVE MANEUVERS: V", tone: "warn" });
+    if ((impactIn !== null || slugImpactIn !== null) && ship && ship.order?.type !== "evasive") list.push({ id: "evasive", text: `EVASIVE MANEUVERS: ${hotkey("evasive")}`, tone: "warn" });
     if (ship) {
       const recentHit = realClock - lastHullHit < timeTuning.damageAlertS;
-      if (recentHit || ship.health.hull < timeTuning.hullAlert) list.push({ text: `HULL BREACH ${Math.round(ship.health.hull * 100)}%`, tone: "threat", blink: recentHit });
+      if (recentHit || ship.health.hull < timeTuning.hullAlert) list.push({ id: "hull", text: `HULL BREACH ${Math.round(ship.health.hull * 100)}%`, tone: "threat", blink: recentHit });
       if (realClock - lastCasualties < timeTuning.damageAlertS) list.push({ text: "CREW CASUALTIES", tone: "threat", blink: true });
     }
     if (game.alerts.launchDetected) list.push({ text: "LAUNCH DETECTED", tone: "threat", blink: true });
@@ -453,13 +474,13 @@ export function createGame(scenario: Scenario): Game {
         if ((ship.health[`pdc${i + 1}`] ?? 1) <= 0) list.push({ text: `PDC ${i + 1} OFFLINE`, tone: "threat" });
       });
       if (ship.health.drive <= 0) list.push({ text: "DRIVE OFFLINE", tone: "threat" });
-      else if (ship.health.drive < 1) list.push({ text: `DRIVE DAMAGED ${Math.round(ship.health.drive * 100)}%`, tone: "warn" });
+      else if (ship.health.drive < 1) list.push({ id: "drive", text: `DRIVE DAMAGED ${Math.round(ship.health.drive * 100)}%`, tone: "warn" });
       if ((ship.health.railgun ?? 1) <= 0) list.push({ text: "RAILGUN OFFLINE", tone: "threat" });
       if ((ship.health.tubes ?? 1) <= 0) list.push({ text: "TUBES OFFLINE", tone: "threat" });
       if (ship.heat >= 1) list.push({ text: "HEAT CRITICAL", tone: "threat", blink: true });
-      else if (ship.heat > sensorTuning.heatWarn) list.push({ text: `HEAT ${Math.round(ship.heat * 100)}%`, tone: "warn" });
+      else if (ship.heat > sensorTuning.heatWarn) list.push({ id: "heat", text: `HEAT ${Math.round(ship.heat * 100)}%`, tone: "warn" });
       if (ship.strain >= 1) list.push({ text: "G-STRAIN MAX", tone: "threat" });
-      else if (ship.strain > crewTuning.strainWarn) list.push({ text: `G-STRAIN ${Math.round(ship.strain * 100)}%`, tone: "warn" });
+      else if (ship.strain > crewTuning.strainWarn) list.push({ id: "strain", text: `G-STRAIN ${Math.round(ship.strain * 100)}%`, tone: "warn" });
     }
     if (game.outcome) list.unshift({ text: game.outcome.detail, tone: game.outcome.result === "win" ? "good" : "threat" });
     game.alertList = list;

@@ -76,7 +76,7 @@ export function WeaponsDeck() {
             active={hud.orderMode === "launch"}
             disabled={empty || tubesDown}
             onClick={() => hudActions.startOrder("launch")}
-            title={`Launch a salvo (${hotkey("launch")}), then click a ship or object, or place a point.`}
+            title={`Launch a salvo (${hotkey("launch")}), then click a ship or object, or place a point. Click an enemy torpedo to intercept it.`}
           />
           <div className="dk-col">
             <Keys cols={4}>

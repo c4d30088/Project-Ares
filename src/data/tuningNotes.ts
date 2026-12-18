@@ -143,6 +143,8 @@ export const tuningNotes: Record<string, string> = {
   "torpedoTuning.terminalReserve": "Part of the fuel budget saved for last-moment homing corrections (m/s).",
   "torpedoTuning.terminalPhaseS": "Final homing begins this many seconds before impact.",
   "torpedoTuning.fuseRadius": "A torpedo detonates when it passes within this distance (m) of an enemy ship.",
+  "torpedoTuning.counterFuseRadius": "A torpedo aimed at an enemy torpedo detonates when it passes within this distance (m) of an enemy torpedo. Bigger: interceptors detonate more often.",
+  "torpedoTuning.counterKillChance": "Chance (0 to 1) that a counter-torpedo's blast destroys the enemy torpedo it detonates on. The interceptor is used up either way.",
   "torpedoTuning.seekerRange": "How far a torpedo's seeker can find a target when aimed at a point or after losing its target (m).",
   "torpedoTuning.pointArrival": "A torpedo sent to a point switches on its seeker this far from the point (m).",
   "torpedoTuning.mineLifetimeS": "A torpedo that finds nothing waits as a mine this long (s), then self-destructs.",

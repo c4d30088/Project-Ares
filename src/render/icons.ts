@@ -281,15 +281,17 @@ export function createIconLayer(labelRoot: HTMLElement): IconLayer {
         seen.add(m.id);
         el.style.display = visible ? "" : "none";
         if (!visible) continue;
-        const size = m.kind === "flip" ? 22 : m.kind === "impact" ? 18 : 26;
-        const cell = m.kind === "flip" ? EXTRA_CELLS.flip : m.kind === "impact" ? EXTRA_CELLS.impact : EXTRA_CELLS.arrival;
+        const cross = m.kind === "impact" || m.kind === "collision";
+        const size = m.kind === "flip" ? 22 : cross ? 18 : 26;
+        const cell = m.kind === "flip" ? EXTRA_CELLS.flip : cross ? EXTRA_CELLS.impact : EXTRA_CELLS.arrival;
         // Impact marks belong to weapons in flight: green for ours, yellow for theirs.
+        // A collision on our own route is danger: red.
         const mColor = m.kind === "impact" ? (m.allegiance === "hostile" ? palette.fireHostile : palette.fireFriendly) : allegianceColor[m.allegiance];
         if (m.kind !== "range") push(sp.x, sp.y, size * T.scale, 0, cell, mColor, 0.95);
         el.textContent = m.label;
         el.style.color = mColor;
         el.style.opacity = "1";
-        if (m.kind === "impact") {
+        if (cross) {
           // Below the X, clear of the label of the ship it is about to hit; incoming
           // impacts outrank everything but the selection.
           candidates.push({ el, x: sp.x - size * 0.3, y: sp.y + size * 0.7, w: m.label.length * charW(labelSize(el, L.markerPx)), priority: m.allegiance === "hostile" ? -0.5 : 0.5 });
