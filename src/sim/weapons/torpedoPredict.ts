@@ -28,6 +28,7 @@ export class TorpedoPredictor {
   readonly result: TorpedoPath;
   private world: World;
   private readonly maxTicks: number;
+  private readonly torpedoId: string;
 
   constructor(source: World, torpedoId: string, maxSeconds: number) {
     const torpedo = source.torpedoes.find((t) => t.id === torpedoId);
@@ -35,13 +36,14 @@ export class TorpedoPredictor {
     const target = torpedo.guidance?.target;
     const targetId = target && target.kind !== "point" ? target.id : null;
 
-    // A minimal copy: the torpedo, its target (coasting), bodies.
+    // A minimal copy: the torpedo, its target (coasting; a torpedo target too, for a
+    // counter-torpedo), bodies.
     const world: World = structuredClone({
       ...source,
       pending: [],
       events: [],
       ships: source.ships.filter((s) => s.id === targetId),
-      torpedoes: [torpedo],
+      torpedoes: source.torpedoes.filter((t) => t.id === torpedoId || t.id === targetId),
       slugs: [],
       ai: [],
       aiGroups: {},
@@ -56,7 +58,13 @@ export class TorpedoPredictor {
       // The path is where the torpedo flies, not whether it survives: no PDC fire.
       for (const m of s.weapons.pdcs) m.mode = "hold";
     }
+    for (const t of world.torpedoes) {
+      if (t.id === torpedoId) continue;
+      t.thrust = 0;
+      delete t.guidance;
+    }
     this.world = world;
+    this.torpedoId = torpedoId;
     this.maxTicks = Math.round(maxSeconds / DT);
     this.result = { torpedoId, startTick: source.tick, points: [{ t: 0, position: clone(torpedo.position) }], end: null, done: false };
   }
@@ -67,12 +75,12 @@ export class TorpedoPredictor {
     if (r.done) return true;
     const w = this.world;
     for (let i = 0; i < ticks; i++) {
-      const before = w.torpedoes[0];
+      const before = w.torpedoes.find((t) => t.id === this.torpedoId);
       const last = before ? clone(before.position) : null;
       step(w);
       const elapsed = w.tick - r.startTick;
       const t = elapsed * DT;
-      const torpedo = w.torpedoes[0];
+      const torpedo = w.torpedoes.find((t) => t.id === this.torpedoId);
       if (!torpedo) {
         // Gone this tick: detonated on its target, or spent, timed out or crashed.
         const hit = w.events.some((e) => e.type === "torpedoDetonated");

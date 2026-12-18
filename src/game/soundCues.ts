@@ -71,6 +71,9 @@ export function cuesFromEvents(events: SimEvent[], ctx: CueContext): Cue[] {
       case "pdcKill":
         if (own(e.faction)) add(out, "pdcKillOwn");
         break;
+      case "torpedoIntercept":
+        if (own(e.faction) && e.killed) add(out, "pdcKillOwn");
+        break;
       case "damage":
         if (own(e.faction)) add(out, e.cause === "pdc" ? "hitOwnLight" : "hitOwn");
         break;

@@ -79,7 +79,8 @@ function timeToReach(ship: Ship, t: Torpedo): number {
   return vc > 0 ? d / vc : Infinity;
 }
 
-function roll(world: World, p: number): boolean {
+/** A seeded chance roll (true with probability p) on the world's random stream. */
+export function roll(world: World, p: number): boolean {
   const rng = new Rng(0);
   rng.setState(world.rngState);
   const hit = rng.next() < p;

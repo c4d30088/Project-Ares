@@ -209,6 +209,8 @@ export function createDebugPanel(currentScenario: string, restart: () => void, s
   torp.add(torpedoTuning, "terminalReserve", 0, 10000, 100).name("homing reserve (m/s)");
   torp.add(torpedoTuning, "terminalPhaseS", 5, 120, 1).name("final homing (s)");
   torp.add(torpedoTuning, "fuseRadius", 10, 1000, 10).name("fuse radius (m)");
+  torp.add(torpedoTuning, "counterFuseRadius", 50, 10000, 50).name("counter-torpedo fuse radius (m)");
+  torp.add(torpedoTuning, "counterKillChance", 0, 1, 0.05).name("counter-torpedo kill chance");
   torp.add(torpedoTuning, "targetAccelSmoothS", 0.5, 120, 0.5).name("lead target accel averaged over (s)");
   torp.add(torpedoTuning, "seekerRange", 10000, 10000000, 10000).name("seeker range (m)");
   torp.add(torpedoTuning, "pointArrival", 1000, 500000, 1000).name("point arrival (m)");

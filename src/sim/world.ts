@@ -154,6 +154,9 @@ export interface TorpedoGuidance {
   blind?: boolean;
   /** The target's drive acceleration, averaged over targetAccelSmoothS (guidance leads this). */
   aEst?: Vec3;
+  /** Counter-torpedo (playtest, owner decision 2026-12-17): launched at an enemy torpedo. It
+   *  detonates on enemy torpedoes, not ships, and its seeker hunts torpedoes. */
+  counter?: boolean;
 }
 
 export interface Station {
