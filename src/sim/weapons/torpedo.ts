@@ -20,6 +20,7 @@ import { isLoud, lineOfSight } from "../sensors/detect";
 import { sideSees } from "../sensors/tracks";
 import { TICK_RATE } from "../sim";
 import { add, dot, length, normalize, scale, sub, type Vec3 } from "../vec3";
+import { roll } from "./pdc";
 import { areHostile, type LaunchMode, type Ship, type ShipClass, type Torpedo, type Weapons, type World } from "../world";
 
 /** Closing speed above which homing switches to miss-distance correction, m/s. */
@@ -90,6 +91,8 @@ function launch(world: World, ship: Ship, tube: number, target: Target, mode: La
   const f = shipFrame(ship.heading);
   // Aimed from what the launcher's side knows (a lost contact: along its last course).
   const t = resolveTarget(world, target, ship.faction);
+  // Aimed at an enemy torpedo: a counter-torpedo.
+  const counter = target.kind === "track" && world.torpedoes.some((x) => x.id === target.id && x.faction !== ship.faction);
   const toward = t ? normalize(sub(t.position, ship.position)) : f.forward;
   const side = scale(f.left, tube % 2 === 0 ? 1 : -1);
   const eject = mode === "hot" ? scale(side, TT.hotEjectSpeed) : scale(toward, TT.coldEjectSpeed);
@@ -108,6 +111,7 @@ function launch(world: World, ship: Ship, tube: number, target: Target, mode: La
       fuel: TT.deltaV,
       reserve: TT.terminalReserve,
       searchS: 0,
+      ...(counter ? { counter: true } : {}),
       ...(t && target.kind === "track" ? { seen: { position: { ...t.position }, velocity: { ...t.velocity }, tick: world.tick } } : {}),
     },
   };
@@ -126,11 +130,13 @@ export function torpedoSees(world: World, t: Torpedo, e: Ship | Torpedo): boolea
   return isLoud(e) || length(sub(e.position, t.position)) <= S.proximityRange || sideSees(world, t.faction, e.id);
 }
 
-/** Nearest hostile ship within seeker range that the seeker can see. */
-function seek(world: World, t: Torpedo): Ship | null {
-  let best: Ship | null = null;
+/** Nearest hostile ship within seeker range that the seeker can see (for a counter-torpedo:
+ *  the nearest hostile torpedo). */
+function seek(world: World, t: Torpedo): Ship | Torpedo | null {
+  let best: Ship | Torpedo | null = null;
   let bestD = TT.seekerRange;
-  for (const s of world.ships) {
+  const prey: (Ship | Torpedo)[] = t.guidance?.counter ? world.torpedoes : world.ships;
+  for (const s of prey) {
     if (s.destroyed || !areHostile(world, t.faction, s.faction) || !torpedoSees(world, t, s)) continue;
     const d = length(sub(s.position, t.position));
     if (d < bestD) {
@@ -442,13 +448,18 @@ export function predictImpact(world: World, t: Torpedo): { position: Vec3; t: nu
 /**
  * Proximity fuse: a torpedo that passes within the fuse radius of a hostile ship during
  * this tick detonates. Never on friendlies. `shipsBefore` holds positions at the start
- * of the tick.
+ * of the tick. A counter-torpedo fuses on hostile torpedoes instead and destroys the one
+ * it passes (one for one).
  */
 export function fuseTorpedoes(world: World, torpedoesBefore: Map<string, Vec3>, shipsBefore: Map<string, Vec3>, events: SimEvent[]): void {
   for (const t of world.torpedoes) {
     if (t.destroyed || !t.guidance || t.guidance.stage === "cold") continue;
     const t0 = torpedoesBefore.get(t.id);
     if (!t0) continue;
+    if (t.guidance.counter) {
+      fuseCounter(world, t, t0, torpedoesBefore, events);
+      continue;
+    }
     for (const s of world.ships) {
       if (s.destroyed || !areHostile(world, t.faction, s.faction)) continue;
       const s0 = shipsBefore.get(s.id) ?? s.position;
@@ -462,4 +473,26 @@ export function fuseTorpedoes(world: World, torpedoesBefore: Map<string, Vec3>, 
       break;
     }
   }
+}
+
+/** A counter-torpedo's fuse: the closest hostile torpedo it passes this tick, if any. */
+function fuseCounter(world: World, t: Torpedo, t0: Vec3, torpedoesBefore: Map<string, Vec3>, events: SimEvent[]): void {
+  let victim: Torpedo | null = null;
+  let best = TT.counterFuseRadius;
+  for (const e of world.torpedoes) {
+    if (e.destroyed || e === t || !areHostile(world, t.faction, e.faction)) continue;
+    const e0 = torpedoesBefore.get(e.id) ?? e.position;
+    const d = closestApproach(t0, t.position, e0, e.position).dist;
+    if (d <= best) {
+      victim = e;
+      best = d;
+    }
+  }
+  if (!victim) return;
+  const g = t.guidance!;
+  const killed = roll(world, TT.counterKillChance);
+  events.push({ type: "torpedoDetonated", torpedo: t.id, faction: t.faction, hit: victim.id, position: { ...t.position } });
+  events.push({ type: "torpedoIntercept", ship: g.launcher, faction: t.faction, torpedo: t.id, victim: victim.id, killed, position: { ...victim.position } });
+  destroy(world, t, "detonated");
+  if (killed) destroy(world, victim, "counter-torpedo");
 }

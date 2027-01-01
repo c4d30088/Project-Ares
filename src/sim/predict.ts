@@ -26,6 +26,9 @@ export interface Prediction {
   /** Where and when the order completes. Speed is relative to the target for orders
    *  against a ship or object, otherwise absolute. */
   arrival: { t: number; position: Vec3; speed: number; relative: boolean } | null;
+  /** Where and when the ship would be destroyed on this course (flying into a body), if it
+   *  would. The prediction ends there. */
+  collision: { t: number; position: Vec3; cause: string } | null;
   /** True once the run has reached the end of the order or the time limit. */
   done: boolean;
 }
@@ -89,6 +92,7 @@ export class Predictor {
       points: [{ t: 0, position: clone(ship.position), burning: ship.thrust > 0 }],
       flip: null,
       arrival: null,
+      collision: null,
       done: false,
     };
   }
@@ -106,11 +110,25 @@ export class Predictor {
     const r = this.result;
     if (r.done) return true;
     const w = this.world;
-    const ship = w.ships.find((s) => s.id === r.shipId)!;
+    const ship = w.ships.find((s) => s.id === r.shipId);
+    if (!ship) {
+      r.done = true;
+      return true;
+    }
     for (let i = 0; i < ticks; i++) {
       step(w);
       const elapsedTicks = w.tick - r.startTick;
       const t = elapsedTicks * DT;
+      // Destroyed on this course (it flew into a body): the route ends there. The step
+      // drops a destroyed ship from the world, so this must end the run now.
+      if (ship.destroyed) {
+        const e = w.events.find((x) => x.type === "destroyed" && x.id === r.shipId);
+        const cause = e && e.type === "destroyed" ? e.cause : "destroyed";
+        r.points.push({ t, position: clone(ship.position), burning: false });
+        r.collision = { t, position: clone(ship.position), cause };
+        r.done = true;
+        return true;
+      }
       const burning = ship.thrust > 0;
       if (burning !== this.lastBurning || elapsedTicks - this.lastSampleTick >= SAMPLE_S / DT) {
         r.points.push({ t, position: clone(ship.position), burning });

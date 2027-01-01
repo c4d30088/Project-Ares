@@ -34,6 +34,8 @@ export interface ActiveShipInfo {
 
 export interface AlertInfo {
   text: string;
+  /** Which alert this is when its text carries a changing number; defaults to the text. */
+  id?: string;
   tone: "threat" | "warn" | "good";
   blink?: boolean;
   countdown?: number;

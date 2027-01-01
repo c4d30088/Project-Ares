@@ -13,6 +13,13 @@ export const torpedoTuning = {
   targetAccelSmoothS: 15,
   /** Detonates when it passes within this distance of a hostile ship, m. */
   fuseRadius: 100,
+  /** Counter-torpedo (aimed at an enemy torpedo): detonates when it passes within this
+   *  distance of an enemy torpedo, m. */
+  counterFuseRadius: 300,
+  /** Chance a counter-torpedo's blast destroys the enemy torpedo it detonates on (one for
+   *  one; the interceptor is spent either way). Its guidance almost never misses, so this
+   *  is what keeps it a gamble rather than a shield. */
+  counterKillChance: 0.6,
   /** Seeker range for point-targeted torpedoes and lost targets, m. Perfect info until M4. */
   seekerRange: 2_000_000,
   /** A point-targeted torpedo switches to its seeker this far from the point, m. */

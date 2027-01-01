@@ -211,3 +211,65 @@ describe("determinism", () => {
     expect(run()).toBe(run());
   });
 });
+
+describe("counter-torpedoes (owner decision 2026-12-17)", () => {
+  /** Red launches one hot torpedo at ff; once it is out, ff launches `count` at it. */
+  function incoming(count = 1) {
+    const world = duel(v3(3_000_000, 0, 0));
+    submit(world, "red", { type: "launchTorpedoes", ship: "tgt", target: { kind: "track", id: "ff" }, count: 1, mode: "hot" });
+    runUntil(world, 5, (w) => w.torpedoes.some((t) => t.faction === "red"));
+    const red = world.torpedoes.find((t) => t.faction === "red")!;
+    fire(world, { target: { kind: "track", id: red.id }, count });
+    return { world, red };
+  }
+
+  it("a torpedo aimed at an enemy torpedo detonates on it and destroys it", () => {
+    TT.counterKillChance = 1;
+    const { world, red } = incoming();
+    const events = runUntil(world, 600);
+    const hit = events.find((e) => e.type === "torpedoIntercept");
+    expect(hit, "intercepted").toBeDefined();
+    expect(hit).toMatchObject({ ship: "ff", faction: "blue", victim: red.id, killed: true });
+    expect(events.some((e) => e.type === "destroyed" && e.id === red.id && e.cause === "counter-torpedo")).toBe(true);
+    // Nothing reached our ship.
+    expect(events.some((e) => e.type === "torpedoDetonated" && e.hit === "ff")).toBe(false);
+  });
+
+  it("the interceptor is spent even when its blast fails to kill", () => {
+    TT.counterKillChance = 0;
+    const { world, red } = incoming();
+    const events = runUntil(world, 600);
+    const hit = events.find((e) => e.type === "torpedoIntercept");
+    expect(hit).toMatchObject({ victim: red.id, killed: false });
+    expect(events.some((e) => e.type === "destroyed" && e.id === (hit as { torpedo: string }).torpedo)).toBe(true);
+    // The enemy torpedo flies on and strikes us.
+    expect(events.some((e) => e.type === "torpedoDetonated" && e.torpedo === red.id && e.hit === "ff")).toBe(true);
+  });
+
+  it("an interceptor whose target is already gone hunts another enemy torpedo, not the ship", () => {
+    TT.counterKillChance = 1;
+    const world = duel(v3(3_000_000, 0, 0));
+    submit(world, "red", { type: "launchTorpedoes", ship: "tgt", target: { kind: "track", id: "ff" }, count: 2, mode: "hot" });
+    runUntil(world, 20, (w) => w.torpedoes.filter((t) => t.faction === "red").length === 2);
+    const [a, b] = world.torpedoes.filter((t) => t.faction === "red");
+    fire(world, { target: { kind: "track", id: a.id }, count: 2 });
+    runUntil(world, 3, (w) => w.torpedoes.filter((t) => t.faction === "blue").length === 2);
+    a.destroyed = true; // shot down by something else before our interceptors arrive
+    const events = runUntil(world, 600);
+    const kills = events.filter((e) => e.type === "torpedoIntercept");
+    expect(kills.length).toBeGreaterThan(0);
+    expect(kills.every((e) => e.type === "torpedoIntercept" && e.victim === b.id)).toBe(true);
+    expect(events.some((e) => e.type === "torpedoDetonated" && e.faction === "blue" && e.hit === "tgt")).toBe(false);
+  });
+
+  it("a torpedo aimed at a ship ignores enemy torpedoes it passes", () => {
+    TT.counterKillChance = 1;
+    TT.counterFuseRadius = 1e9; // would catch everything if ship-aimed torpedoes used it
+    const world = duel(v3(3_000_000, 0, 0));
+    submit(world, "red", { type: "launchTorpedoes", ship: "tgt", target: { kind: "track", id: "ff" }, count: 1, mode: "hot" });
+    fire(world);
+    const events = runUntil(world, 600);
+    expect(events.some((e) => e.type === "torpedoIntercept")).toBe(false);
+    expect(events.some((e) => e.type === "torpedoDetonated" && e.faction === "blue" && e.hit === "tgt")).toBe(true);
+  });
+});

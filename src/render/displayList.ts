@@ -41,8 +41,9 @@ export interface BodySymbol {
 /** Screen-space markers on predicted paths. */
 export interface PathMarker {
   id: string;
-  /** range: a label only (for a weapon range ring). */
-  kind: "flip" | "arrival" | "impact" | "range";
+  /** range: a label only (for a weapon range ring). collision: where our own route runs
+   *  into a body (danger red). */
+  kind: "flip" | "arrival" | "impact" | "range" | "collision";
   position: Vec3;
   label: string;
   allegiance: Allegiance;
@@ -85,6 +86,15 @@ export function pathMarkers(predictions: Iterable<Prediction>, simTick: number, 
         position: p.arrival.position,
         label: `ETA ${formatCountdown(Math.max(0, p.arrival.t - elapsed))} · ${formatSpeed(p.arrival.speed)}${p.arrival.relative ? " REL" : ""}`,
         allegiance: "friendly",
+      });
+    }
+    if (p.collision && p.collision.t > elapsed) {
+      out.push({
+        id: `${p.shipId}:collision`,
+        kind: "collision",
+        position: p.collision.position,
+        label: `COLLISION T-${formatCountdown(p.collision.t - elapsed)}`,
+        allegiance: "hostile",
       });
     }
   }
